@@ -25,7 +25,7 @@ Decided on 29 December 2026.
 |---|---|---|
 | Songs, library, playing, sound | Yes | No, the sound comes from the computer |
 | Slowing down, key, loops, named parts, "Got it" and "Again" | Yes | Uses them for the whole group |
-| Learn, Karaoke, Warm-up, harmony, recordings, scores, the synth, Crovious | Yes | No |
+| Learn, Karaoke, Warm-up, harmony, recordings, scores, the synth, Corvino | Yes | No |
 | Typing and timing words and chords | Yes | Only shows them |
 | Follow mode for other players | Yes | Later, if the test works |
 | Joining with a QR code | No | Yes |

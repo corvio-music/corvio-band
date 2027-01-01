@@ -425,11 +425,11 @@ fn talk(ws: &mut WebSocket<TcpStream>, shared: &Shared, id: usize) -> tungstenit
                 let Ok(a) = serde_json::from_str::<Ask>(&t) else {
                     continue;
                 };
-                let answer = serde_json::json!({"ask": a.ask, "host": shared.ms(at)});
-                ws.send(Message::text(answer.to_string()))?;
                 if let Some((_, p)) = lock(&shared.phones).get_mut(&id) {
                     (p.awake, p.trip) = (a.awake, a.trip);
                 }
+                let answer = serde_json::json!({"ask": a.ask, "host": shared.ms(at)});
+                ws.send(Message::text(answer.to_string()))?;
             }
             Ok(_) => {}
             Err(tungstenite::Error::Io(e)) if waiting(&e) => {}

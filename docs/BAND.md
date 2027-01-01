@@ -3,7 +3,7 @@
 First draft 26 December 2026. Rewritten 27 December 2026 after the first form and a second look at other apps. Since 1 January 2027 it is a program of its own, which changes "One program or two" below. The apps below were read about; only SheetScroll's web app was tried, without a microphone or a second device.
 
 ## Decided
-- Playing together comes before 1.0 (Phase 7 in [Corvio's plan](https://github.com/pranavshantagiri/corvio/blob/main/PLAN.md)). It was planned for after 1.0.
+- Playing together comes before 1.0 (Phase 7 in [Corvio's plan](https://github.com/corvio-music/corvio/blob/main/PLAN.md)). It was planned for after 1.0.
 - First comes learning the own part at home, and chords and words that move with the song.
 - The name is **Corvio: Band**.
 - Notes for instruments belong to it, and in time all that SheetScroll does. Not in the first version. The full list, with ways to connect and the order: [BAND_FEATURES.md](BAND_FEATURES.md).
@@ -201,7 +201,7 @@ So: inside Corvio first, with the room in the core. Nothing is built twice if it
 - The device is a phone and the songs are streamed. Corvio has neither. This is the largest open question.
 
 ## Steps
-Numbers in brackets are those in [Corvio's plan](https://github.com/pranavshantagiri/corvio/blob/main/PLAN.md). Each step can end the work.
+Numbers in brackets are those in [Corvio's plan](https://github.com/corvio-music/corvio/blob/main/PLAN.md). Each step can end the work.
 
 **1. Look (7.1). No code**
 - [ ] SheetScroll and StageSync with two phones and one real song: join, lose the Wi-Fi, come back

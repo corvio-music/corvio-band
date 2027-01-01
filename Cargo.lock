@@ -277,7 +277,7 @@ dependencies = [
 [[package]]
 name = "corvio-core"
 version = "0.2.0-alpha.1"
-source = "git+https://github.com/pranavshantagiri/corvio?rev=2886ccd2d0daf8583e4f1e010138914c6025c390#2886ccd2d0daf8583e4f1e010138914c6025c390"
+source = "git+https://github.com/corvio-music/corvio?rev=2886ccd2d0daf8583e4f1e010138914c6025c390#2886ccd2d0daf8583e4f1e010138914c6025c390"
 dependencies = [
  "anyhow",
  "cpal",

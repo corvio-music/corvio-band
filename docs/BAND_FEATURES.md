@@ -156,7 +156,7 @@ Browsers allow [keeping the screen on](https://developer.mozilla.org/en-US/docs/
 | N21 | Practice that listens: right notes, in time, in tune, bars to work on, history | 5 |
 | N22 | Left hand, right hand | 5 |
 | N23 | Free old scores to search | 5; [PDMX](https://zenodo.org/records/15571083) is a large public set, each file's licence to be checked |
-| N24 | Beginner courses for instruments | 6; the lesson packs in [LATER.md](https://github.com/pranavshantagiri/corvio/blob/main/docs/LATER.md) |
+| N24 | Beginner courses for instruments | 6; the lesson packs in [LATER.md](https://github.com/corvio-music/corvio/blob/main/docs/LATER.md) |
 | N25 | Scans read as real notes | 6; needs AI, so an add-on |
 | N26 | Write down what I play or sing as notes | 6; Corvio already finds the tune of one voice |
 | N27 | Print, share as PDF, make a video of the score | 6 |

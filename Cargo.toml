@@ -7,7 +7,7 @@ description = "A room for a band: everyone sees their part of the song this comp
 
 [dependencies]
 # Sound, lyrics and song files come from Corvio. Move to a newer commit by hand.
-corvio-core = { git = "https://github.com/pranavshantagiri/corvio", rev = "2886ccd2d0daf8583e4f1e010138914c6025c390" }
+corvio-core = { git = "https://github.com/corvio-music/corvio", rev = "2886ccd2d0daf8583e4f1e010138914c6025c390" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

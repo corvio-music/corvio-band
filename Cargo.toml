@@ -1,0 +1,22 @@
+[package]
+name = "corvio-band"
+version = "0.1.0-alpha.1"
+edition = "2021"
+license = "MIT"
+description = "Phones show the words of the song this computer plays."
+
+[dependencies]
+# Sound, lyrics and song files come from Corvio. Move to a newer commit by hand.
+corvio-core = { git = "https://github.com/pranavshantagiri/corvio", rev = "8a7cdc5c9e32d20ba958c4a89ad8aa12f60abd27" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tungstenite = "0.30"
+qrcode = { version = "0.15", default-features = false }
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

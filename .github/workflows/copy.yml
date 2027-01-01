@@ -1,0 +1,27 @@
+# Tests every change and builds a copy to try.
+name: Copy
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.96.1 --profile minimal && rustup default 1.96.1
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: |
+          export RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=$(cygpath -w "$USERPROFILE/.cargo")=cargo --remap-path-prefix=$(cygpath -w "$PWD")=band"
+          cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CorvioBand
+          path: target/release/corvio-band.exe

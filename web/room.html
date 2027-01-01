@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Corvio: Band</title>
+<style>
+:root { --size: 26px; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #000; color: #DADADA;
+  font: 16px/1.3 "Segoe UI", Roboto, system-ui, sans-serif; }
+[hidden] { display: none !important; }
+header, footer { display: flex; align-items: center; gap: 12px; background: #161616; }
+header { padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
+footer { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+#title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#time { font-variant-numeric: tabular-nums; color: #FFAA3C; }
+#state { color: #929292; }
+#state.bad { color: #FFAA3C; }
+main { flex: 1; overflow-y: auto; padding: 0 16px; font-size: var(--size); }
+main::before, main::after { content: ""; display: block; height: 40%; }
+main p { margin: 0 0 .7em; color: #929292; overflow-wrap: anywhere; }
+main p.on { color: #FFF; }
+main p.on .sung, main p.whole { color: #FFAA3C; }
+button, input[type=text] { font: inherit; color: inherit; background: #262626;
+  border: 1px solid #444; border-radius: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; }
+label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+input[type=checkbox] { width: 22px; height: 22px; accent-color: #FFAA3C; }
+.gap { flex: 1; }
+#door { margin: auto; display: grid; gap: 14px; padding: 16px; width: min(320px, 100%); }
+#code { text-transform: uppercase; letter-spacing: .2em; text-align: center; width: 100%; }
+</style>
+</head>
+<body>
+<form id="door">
+  <label for="code">Code</label>
+  <input id="code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+  <div id="wrong" role="alert" hidden>Wrong code</div>
+  <button>Join</button>
+</form>
+<header hidden><span id="title"></span><span id="time"></span></header>
+<main hidden></main>
+<footer hidden>
+  <span id="state" role="status"></span><span class="gap"></span>
+  <label><input id="awake" type="checkbox" checked>Screen on</label>
+  <button id="less" aria-label="Smaller text">A-</button>
+  <button id="more" aria-label="Larger text">A+</button>
+</footer>
+<script src="/nosleep.min.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const main = document.querySelector("main");
+const noSleep = new NoSleep();
+let ws, code = "", now = null, at = 0, lines = [], shown = -2, wait = 500, asking, heard = 0;
+let samples = [], offset = null, trip = 0, touched = -1e9;
+
+// The time on the computer, from the quickest of the last answers.
+const hostTime = () => performance.now() + offset;
+
+function answered(sent, host) {
+  const t = performance.now();
+  samples.push({ trip: t - sent, offset: host - (sent + t) / 2 });
+  samples = samples.slice(-10);
+  const best = samples.reduce((a, b) => b.trip < a.trip ? b : a);
+  offset = best.offset;
+  trip = best.trip;
+}
+
+function ask() {
+  if (ws && ws.readyState === 1)
+    ws.send(JSON.stringify({ ask: performance.now(), trip, awake: !document.hidden }));
+}
+
+// The same sum as Now::after in room.rs.
+function position() {
+  if (!now) return 0;
+  if (!now.playing || offset === null) return now.pos;
+  const p = now.pos + Math.max(0, hostTime() - at) / 1000 * now.speed;
+  if (now.repeat) {
+    const [a, b] = now.repeat;
+    if (b > a && now.pos < b && p >= b) return a + (p - a) % (b - a);
+  }
+  return p;
+}
+
+function state(text, bad) {
+  $("state").textContent = text;
+  $("state").className = bad ? "bad" : "";
+}
+
+function showSong(song) {
+  $("title").textContent = [song.title, song.artist].filter(Boolean).join(" - ");
+  shown = -2;
+  lines = song.lines.map(l => {
+    const p = document.createElement("p");
+    const words = [];
+    let from = 0;
+    for (const [start, text] of l.words) {
+      const i = text ? l.text.indexOf(text, from) : -1;
+      if (i < 0) continue;
+      p.append(l.text.slice(from, i));
+      const s = document.createElement("span");
+      s.textContent = text;
+      p.append(s);
+      words.push({ start, s });
+      from = i + text.length;
+    }
+    p.append(l.text.slice(from));
+    return { start: l.start, end: l.end, p, words };
+  });
+  main.replaceChildren(...lines.map(l => l.p));
+  main.scrollTop = 0;
+}
+
+function draw() {
+  requestAnimationFrame(draw);
+  if (!now) return;
+  const t = position();
+  const s = Math.floor(t);
+  const time = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+    + (now.speed === 1 ? "" : "  " + Math.round(now.speed * 100) + "%");
+  if ($("time").textContent !== time) $("time").textContent = time;
+  let on = -1;
+  lines.forEach((l, i) => { if (l.start !== null && l.start <= t) on = i; });
+  if (on !== shown) {
+    lines.forEach((l, i) => l.p.classList.toggle("on", i === on));
+    shown = on;
+    // Someone who scrolls by hand is left alone for a while.
+    if (on >= 0 && performance.now() - touched > 4000) {
+      const p = lines[on].p;
+      main.scrollTo({ top: p.offsetTop - main.offsetTop - (main.clientHeight - p.clientHeight) / 2,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+  }
+  if (on >= 0) {
+    const l = lines[on];
+    l.p.classList.toggle("whole", !l.words.length);
+    for (const w of l.words) w.s.classList.toggle("sung", w.start <= t);
+  }
+}
+
+function inside(yes) {
+  $("door").hidden = yes;
+  for (const q of ["header", "main", "footer"]) document.querySelector(q).hidden = !yes;
+}
+
+function connect() {
+  const s = ws = new WebSocket("ws://" + location.host + "/ws?" + encodeURIComponent(code));
+  s.onopen = () => {
+    samples = [];
+    heard = performance.now();
+    // A few quick ones, then every two seconds, since clocks drift.
+    for (let i = 0; i < 5; i++) setTimeout(ask, i * 100);
+    clearInterval(asking);
+    asking = setInterval(() => {
+      if (performance.now() - heard > 7000) s.close(); else ask();
+    }, 2000);
+  };
+  s.onmessage = e => {
+    heard = performance.now();
+    const m = JSON.parse(e.data);
+    if (m.wrong) { code = ""; clearInterval(asking); inside(false); $("wrong").hidden = false; $("code").focus(); return; }
+    if (m.song) { inside(true); showSong(m.song); }
+    if (m.now) { now = m.now; at = m.at; }
+    if ("host" in m) { inside(true); wait = 500; answered(m.ask, m.host); state("Connected"); }
+  };
+  s.onclose = () => {
+    if (s !== ws || !code) return;
+    clearInterval(asking);
+    // The words go on by the phone's own clock meanwhile.
+    state("Not connected", true);
+    setTimeout(connect, wait);
+    wait = Math.min(wait * 2, 4000);
+  };
+}
+
+function keepAwake() {
+  if ($("awake").checked) noSleep.enable().catch(() => { $("awake").checked = false; });
+  else noSleep.disable();
+}
+
+$("door").onsubmit = e => {
+  e.preventDefault();
+  code = $("code").value.trim().toUpperCase();
+  $("wrong").hidden = true;
+  keepAwake(); // Browsers allow it only from a tap.
+  connect();
+};
+$("awake").onchange = keepAwake;
+document.addEventListener("visibilitychange", () => {
+  // A sleeping phone's clock may have stood still.
+  if (!document.hidden) { samples = []; for (let i = 0; i < 5; i++) setTimeout(ask, i * 100);
+    if ($("awake").checked && code) noSleep.enable().catch(() => {}); }
+  else ask();
+});
+for (const e of ["touchstart", "wheel"]) main.addEventListener(e, () => touched = performance.now(), { passive: true });
+let size = 26;
+const resize = by => { size = Math.max(16, Math.min(72, size + by));
+  document.documentElement.style.setProperty("--size", size + "px"); shown = -2; };
+$("less").onclick = () => resize(-4);
+$("more").onclick = () => resize(4);
+$("code").value = decodeURIComponent(location.hash.slice(1));
+draw();
+</script>
+</body>
+</html>

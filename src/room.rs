@@ -1,16 +1,18 @@
-//! A room: phones on the same Wi-Fi show the words of the song this computer
-//! plays, each by its own clock. The sound is never sent.
+//! A room: everyone on the same Wi-Fi sees their part of the song this
+//! computer plays, each by their own clock, and can start, slow down and repeat
+//! it. The sound is never sent.
 //!
 //! One port serves the page (`web/room.html`) and the WebSocket behind it.
 //! Each connection has its own thread, so a phone asking for the time is
 //! answered at once and a slow one holds up nobody. The network part began as
 //! `gigcraft-live-net` by Sven Würth (MIT, see `web/LICENCES.txt`); the code,
 //! the clock and the song position are ours.
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use tungstenite::protocol::WebSocketConfig;
 use tungstenite::{Message, WebSocket};
 
+use crate::chords::Chord;
 use corvio_core::lyrics::lrc::Lyrics;
 
 pub const PORT: u16 = 8787;
@@ -45,6 +48,36 @@ pub struct Now {
     pub playing: bool,
     /// The part being repeated, from and to in seconds.
     pub repeat: Option<(f64, f64)>,
+    /// Semitones up or down.
+    pub key: i32,
+    /// The singer is heard, not only the band.
+    pub voice: bool,
+}
+
+/// What someone in the room asks for.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Do {
+    Play,
+    Pause,
+    /// To this second of the song.
+    Go(f64),
+    Speed(f64),
+    Repeat(Option<(f64, f64)>),
+    Key(i32),
+    Voice(bool),
+    /// Count four beats before the song starts.
+    Count(bool),
+    /// The chords of a line, written as in ChordPro.
+    Chords(usize, String),
+    /// A line is hard for them, or no longer.
+    Hard(usize),
+    /// Only on this computer: whether phones may do the above.
+    Open(bool),
+    /// Only on this computer: another song, by its place in the list.
+    Song(usize),
+    /// Only on this computer: choose a file.
+    File,
 }
 
 impl Now {
@@ -63,6 +96,11 @@ impl Now {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Phone {
+    pub name: String,
+    /// What they play: voice, guitar and so on.
+    pub part: String,
+    /// The page on this computer.
+    pub lead: bool,
     /// Seconds since it joined.
     pub here: f64,
     /// Its page can be seen: the screen is on.
@@ -72,14 +110,18 @@ pub struct Phone {
     pub trip: f64,
 }
 
-/// What a phone sends: its own time, to get ours back.
+/// What a phone sends. Its own time, to get ours back; who it is; or what it
+/// wants done.
 #[derive(Deserialize)]
-struct Ask {
-    ask: f64,
+struct Says {
+    ask: Option<f64>,
     #[serde(default)]
     trip: f64,
     #[serde(default)]
     awake: bool,
+    me: Option<(String, String)>,
+    #[serde(rename = "do")]
+    todo: Option<Do>,
 }
 
 /// The last message of each kind and its number, for whoever has not had it.
@@ -87,11 +129,27 @@ struct Ask {
 struct Said {
     song: (u64, Arc<str>),
     now: (u64, Arc<str>),
+    people: (u64, Arc<str>),
+    /// Only for this computer: how to join, and its songs.
+    lead: (u64, Arc<str>),
     last: Option<(Now, Instant)>,
+}
+
+/// Who finds which line hard, and for which song.
+#[derive(Default)]
+struct Hard {
+    song: String,
+    lines: BTreeMap<usize, BTreeSet<String>>,
 }
 
 struct Shared {
     code: String,
+    /// Known only to the page this computer opens for itself.
+    key: String,
+    /// Phones may start, slow down and repeat the song.
+    free: AtomicBool,
+    hard: Mutex<Hard>,
+    asked: Mutex<Sender<Do>>,
     epoch: Instant,
     stop: AtomicBool,
     open: AtomicUsize,
@@ -108,6 +166,61 @@ impl Shared {
     fn ms(&self, t: Instant) -> f64 {
         t.duration_since(self.epoch).as_secs_f64() * 1000.0
     }
+
+    /// Tell everyone who is here and what is hard.
+    fn tell_people(&self) {
+        let people: Vec<_> = lock(&self.phones)
+            .values()
+            .map(|(_, p)| {
+                serde_json::json!({
+                    "name": p.name, "part": p.part, "awake": p.awake, "lead": p.lead
+                })
+            })
+            .collect();
+        let hard: Vec<_> = {
+            let h = lock(&self.hard);
+            h.lines.iter().map(|(l, n)| (*l, n.clone())).collect()
+        };
+        let free = self.free.load(Ordering::Relaxed);
+        let text = serde_json::json!({"people": people, "hard": hard, "free": free}).to_string();
+        let mut said = lock(&self.said);
+        if *said.people.1 != *text {
+            said.people = (said.people.0 + 1, text.into());
+        }
+    }
+
+    /// What someone wants. Most of it is for whoever plays the song.
+    fn does(&self, id: usize, lead: bool, todo: Do) {
+        match todo {
+            Do::Hard(line) => {
+                let Some(name) = lock(&self.phones).get(&id).map(|p| p.1.name.clone()) else {
+                    return;
+                };
+                let mut h = lock(&self.hard);
+                let names = h.lines.entry(line).or_default();
+                if !names.remove(&name) && names.len() < MOST {
+                    names.insert(name);
+                }
+                h.lines.retain(|_, n| !n.is_empty());
+                // Nobody has more lines than this in a song.
+                while h.lines.len() > 1000 {
+                    h.lines.pop_last();
+                }
+                drop(h);
+                self.tell_people();
+            }
+            Do::Open(free) if lead => {
+                self.free.store(free, Ordering::Relaxed);
+                self.tell_people();
+            }
+            Do::Open(_) => {}
+            Do::Song(_) | Do::File if !lead => {}
+            _ if !lead && !self.free.load(Ordering::Relaxed) => {}
+            todo => {
+                let _ = lock(&self.asked).send(todo);
+            }
+        }
+    }
 }
 
 /// Open while it is held.
@@ -118,12 +231,18 @@ pub struct Room {
 
 impl Room {
     /// On this port, or on any free one if it is taken.
-    pub fn open(port: u16) -> io::Result<Self> {
+    /// Also what the people in it ask for.
+    pub fn open(port: u16) -> io::Result<(Self, Receiver<Do>)> {
         let any = Ipv4Addr::UNSPECIFIED;
         let listener = TcpListener::bind((any, port)).or_else(|_| TcpListener::bind((any, 0)))?;
         let port = listener.local_addr()?.port();
+        let (asked, asks) = channel();
         let shared = Arc::new(Shared {
             code: new_code(),
+            key: new_code() + &new_code(),
+            free: AtomicBool::new(true),
+            hard: Mutex::default(),
+            asked: Mutex::new(asked),
             epoch: Instant::now(),
             stop: AtomicBool::new(false),
             open: AtomicUsize::new(0),
@@ -134,7 +253,8 @@ impl Room {
         thread::Builder::new()
             .name("room".into())
             .spawn(move || accept(&listener, &s))?;
-        Ok(Self { shared, port })
+        shared.tell_people();
+        Ok((Self { shared, port }, asks))
     }
 
     /// What someone types who can't scan the picture.
@@ -142,6 +262,7 @@ impl Room {
         &self.shared.code
     }
 
+    #[cfg(test)]
     pub fn port(&self) -> u16 {
         self.port
     }
@@ -158,8 +279,28 @@ impl Room {
         ))
     }
 
-    /// Another song, or other words for it.
-    pub fn song(&self, title: &str, artist: &str, lyrics: &Lyrics) {
+    /// The page for this computer itself, which may choose the song.
+    pub fn own_link(&self) -> String {
+        let (port, code, key) = (self.port, self.code(), &self.shared.key);
+        format!("http://127.0.0.1:{port}/#{code}.{key}")
+    }
+
+    /// Only for the page on this computer.
+    pub fn lead(&self, news: &serde_json::Value) {
+        let mut said = lock(&self.shared.said);
+        said.lead = (said.lead.0 + 1, news.to_string().into());
+    }
+
+    /// Another song, or other words or chords for it. `guessed`: nobody has
+    /// looked at the chords yet.
+    pub fn song(
+        &self,
+        title: &str,
+        artist: &str,
+        lyrics: &Lyrics,
+        chords: &[Chord],
+        guessed: bool,
+    ) {
         let lines: Vec<_> = lyrics
             .lines
             .iter()
@@ -168,7 +309,20 @@ impl Room {
                 serde_json::json!({"start": l.start, "end": l.end, "text": l.text, "words": words})
             })
             .collect();
-        let text = serde_json::json!({"song": {"title": title, "artist": artist, "lines": lines}});
+        let text = serde_json::json!({"song": {
+            "title": title, "artist": artist, "lines": lines, "chords": chords, "guessed": guessed
+        }});
+        let song = format!("{title}\n{artist}\n{}", lines.len());
+        {
+            let mut h = lock(&self.shared.hard);
+            if h.song != song {
+                *h = Hard {
+                    song,
+                    ..Default::default()
+                };
+            }
+        }
+        self.shared.tell_people();
         let mut said = lock(&self.shared.said);
         said.song = (said.song.0 + 1, text.to_string().into());
     }
@@ -198,7 +352,16 @@ impl Room {
         said.now = (said.now.0 + 1, text.to_string().into());
     }
 
+    /// The song will start at this moment, after four beats of so many seconds.
+    pub fn starts(&self, now: Now, at: Instant, beat: f64) {
+        let mut said = lock(&self.shared.said);
+        said.last = Some((now, at));
+        let text = serde_json::json!({"now": now, "at": self.shared.ms(at), "beat": beat});
+        said.now = (said.now.0 + 1, text.to_string().into());
+    }
+
     /// Everyone here, in the order they came.
+    #[cfg(test)]
     pub fn phones(&self) -> Vec<Phone> {
         let here = |(since, p): &(Instant, Phone)| Phone {
             here: since.elapsed().as_secs_f64(),
@@ -303,14 +466,17 @@ fn serve(stream: TcpStream, shared: &Shared, id: usize) {
         return;
     }
     let small = WebSocketConfig::default()
-        .max_message_size(Some(1024))
-        .max_frame_size(Some(1024));
+        .max_message_size(Some(4096))
+        .max_frame_size(Some(4096));
     // The handshake reads in one go; a slow phone gets longer for it.
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let Ok(mut ws) = tungstenite::accept_with_config(stream, Some(small)) else {
         return;
     };
     let _ = ws.get_ref().set_read_timeout(Some(TURN));
+    let here = ws.get_ref().peer_addr().is_ok_and(|a| a.ip().is_loopback());
+    let (code, key) = code.split_once('.').unwrap_or((code, ""));
+    let lead = here && key == shared.key;
     if !code.eq_ignore_ascii_case(&shared.code) {
         // Guessing gets slow, and the page can say what is wrong.
         read_on(&mut ws);
@@ -320,13 +486,18 @@ fn serve(stream: TcpStream, shared: &Shared, id: usize) {
         return;
     }
     let phone = Phone {
+        name: String::new(),
+        part: String::new(),
+        lead,
         here: 0.0,
         awake: true,
         trip: 0.0,
     };
     lock(&shared.phones).insert(id, (Instant::now(), phone));
-    let _ = talk(&mut ws, shared, id);
+    shared.tell_people();
+    let _ = talk(&mut ws, shared, id, lead);
     lock(&shared.phones).remove(&id);
+    shared.tell_people();
 }
 
 /// Read for a second at most, and throw it away. Closing with something unread
@@ -396,8 +567,13 @@ fn page(mut stream: TcpStream, get: bool, path: &str) -> io::Result<()> {
 }
 
 /// Until the phone or the room is gone.
-fn talk(ws: &mut WebSocket<TcpStream>, shared: &Shared, id: usize) -> tungstenite::Result<()> {
-    let (mut song, mut now) = (0, 0);
+fn talk(
+    ws: &mut WebSocket<TcpStream>,
+    shared: &Shared,
+    id: usize,
+    lead: bool,
+) -> tungstenite::Result<()> {
+    let (mut song, mut now, mut people, mut own) = (0, 0, 0, 0);
     let mut heard = Instant::now();
     while heard.elapsed() < GONE {
         if shared.stop.load(Ordering::Relaxed) {
@@ -406,10 +582,15 @@ fn talk(ws: &mut WebSocket<TcpStream>, shared: &Shared, id: usize) -> tungstenit
         }
         let news: Vec<Arc<str>> = {
             let said = lock(&shared.said);
-            [(&said.song, &mut song), (&said.now, &mut now)]
-                .into_iter()
-                .filter(|(s, had)| s.0 != **had)
-                .map(|(s, had)| {
+            let all = [
+                (&said.song, &mut song, true),
+                (&said.now, &mut now, true),
+                (&said.people, &mut people, true),
+                (&said.lead, &mut own, lead),
+            ];
+            all.into_iter()
+                .filter(|(s, had, may)| *may && s.0 != **had)
+                .map(|(s, had, _)| {
                     *had = s.0;
                     s.1.clone()
                 })
@@ -422,14 +603,31 @@ fn talk(ws: &mut WebSocket<TcpStream>, shared: &Shared, id: usize) -> tungstenit
             Ok(Message::Text(t)) => {
                 let at = Instant::now();
                 heard = at;
-                let Ok(a) = serde_json::from_str::<Ask>(&t) else {
+                let Ok(says) = serde_json::from_str::<Says>(&t) else {
                     continue;
                 };
-                if let Some((_, p)) = lock(&shared.phones).get_mut(&id) {
-                    (p.awake, p.trip) = (a.awake, a.trip);
+                if let Some(ask) = says.ask {
+                    let mut changed = false;
+                    if let Some((_, p)) = lock(&shared.phones).get_mut(&id) {
+                        changed = p.awake != says.awake;
+                        (p.awake, p.trip) = (says.awake, says.trip);
+                    }
+                    if changed {
+                        shared.tell_people();
+                    }
+                    let answer = serde_json::json!({"ask": ask, "host": shared.ms(at)});
+                    ws.send(Message::text(answer.to_string()))?;
                 }
-                let answer = serde_json::json!({"ask": a.ask, "host": shared.ms(at)});
-                ws.send(Message::text(answer.to_string()))?;
+                if let Some((name, part)) = says.me {
+                    let short = |s: &str| s.trim().chars().take(20).collect::<String>();
+                    if let Some((_, p)) = lock(&shared.phones).get_mut(&id) {
+                        (p.name, p.part) = (short(&name), short(&part));
+                    }
+                    shared.tell_people();
+                }
+                if let Some(todo) = says.todo {
+                    shared.does(id, lead, todo);
+                }
             }
             Ok(_) => {}
             Err(tungstenite::Error::Io(e)) if waiting(&e) => {}
@@ -456,6 +654,20 @@ mod tests {
         serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap()
     }
 
+    /// The next message with this in it.
+    fn hear_of(ws: &mut Client, what: &str) -> Value {
+        loop {
+            let v = hear(ws);
+            if !v[what].is_null() {
+                return v;
+            }
+        }
+    }
+
+    fn say(ws: &mut Client, what: &str) {
+        ws.send(Message::text(what)).unwrap();
+    }
+
     fn get(room: &Room, path: &str) -> String {
         let mut s = TcpStream::connect(("127.0.0.1", room.port())).unwrap();
         write!(s, "GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
@@ -469,6 +681,8 @@ mod tests {
         speed: 0.5,
         playing: true,
         repeat: None,
+        key: 0,
+        voice: true,
     };
 
     #[test]
@@ -496,20 +710,21 @@ mod tests {
 
     #[test]
     fn a_phone_gets_song_place_and_time() {
-        let room = Room::open(0).unwrap();
+        let (room, _asks) = Room::open(0).unwrap();
         let l = lrc::parse("[00:01.00]<00:01.00>One <00:02.00>two\n[00:03.00]Three");
-        room.song("Title", "Artist", &l);
+        room.song("Title", "Artist", &l, &[(1.0, "Am".into())], true);
         room.now(PLAYS);
         let mut ws = join(&room, &room.code().to_lowercase());
         let song = hear(&mut ws);
         assert_eq!(song["song"]["title"], "Title");
         assert_eq!(song["song"]["lines"][0]["words"][1][1], "two");
+        assert_eq!(song["song"]["chords"][0][1], "Am");
         let now = hear(&mut ws);
         assert_eq!(now["now"]["pos"], 10.0);
 
         ws.send(Message::text(r#"{"ask":7.5,"trip":3,"awake":false}"#))
             .unwrap();
-        let answer = hear(&mut ws);
+        let answer = hear_of(&mut ws, "ask");
         assert_eq!(answer["ask"], 7.5);
         assert!(answer["host"].as_f64().unwrap() >= now["at"].as_f64().unwrap());
         let phones = room.phones();
@@ -525,7 +740,7 @@ mod tests {
         for pos in [60.0, 20.0, 70.0, 30.0, 80.0] {
             let t = Instant::now();
             room.now(Now { pos, ..PLAYS });
-            assert_eq!(hear(&mut ws)["now"]["pos"], pos);
+            assert_eq!(hear_of(&mut ws, "now")["now"]["pos"], pos);
             late = late.max(t.elapsed().as_secs_f64());
         }
         println!("told after {:.0} ms at most", late * 1000.0);
@@ -540,9 +755,42 @@ mod tests {
     }
 
     #[test]
+    fn people_ask_and_mark_what_is_hard() {
+        let (room, asks) = Room::open(0).unwrap();
+        room.lead(&serde_json::json!({"songs": []}));
+        let mut ws = join(&room, room.code());
+        say(&mut ws, r#"{"me":[" Mira ","Bass"]}"#);
+        while hear_of(&mut ws, "people")["people"][0]["name"] != "Mira" {}
+        say(&mut ws, r#"{"do":{"hard":3}}"#);
+        while hear_of(&mut ws, "people")["hard"] != serde_json::json!([[3, ["Mira"]]]) {}
+        say(&mut ws, r#"{"do":{"hard":3}}"#);
+        while hear_of(&mut ws, "people")["hard"] != serde_json::json!([]) {}
+
+        // A phone may play, but not choose the song or lock the others out.
+        let wait = Duration::from_secs(2);
+        say(&mut ws, r#"{"do":{"song":1}}"#);
+        say(&mut ws, r#"{"do":{"open":false}}"#);
+        say(&mut ws, r#"{"do":{"repeat":[1,2.5]}}"#);
+        assert_eq!(asks.recv_timeout(wait), Ok(Do::Repeat(Some((1.0, 2.5)))));
+
+        // The page of this computer may do all that, and sees its songs.
+        let own = room.own_link();
+        let mut lead = join(&room, own.split_once('#').unwrap().1);
+        hear_of(&mut lead, "songs");
+        say(&mut lead, r#"{"do":{"open":false}}"#);
+        while hear_of(&mut ws, "people")["free"] != false {}
+        say(&mut ws, r#"{"do":"play"}"#);
+        // Told after the phone's wish has been read.
+        say(&mut ws, r#"{"me":["Mo",""]}"#);
+        while hear_of(&mut lead, "people")["people"][0]["name"] != "Mo" {}
+        say(&mut lead, r#"{"do":{"song":1}}"#);
+        assert_eq!(asks.recv_timeout(wait), Ok(Do::Song(1)));
+    }
+
+    #[test]
     fn nothing_without_the_code() {
-        let room = Room::open(0).unwrap();
-        room.song("Secret", "", &Lyrics::default());
+        let (room, _asks) = Room::open(0).unwrap();
+        room.song("Secret", "", &Lyrics::default(), &[], false);
         let mut ws = join(&room, "WRONG");
         // The page asks for the time meanwhile; that must not lose the answer.
         for _ in 0..5 {
@@ -560,7 +808,7 @@ mod tests {
 
     #[test]
     fn closing_the_room_frees_the_port() {
-        let room = Room::open(0).unwrap();
+        let (room, _asks) = Room::open(0).unwrap();
         let port = room.port();
         let mut ws = join(&room, room.code());
         drop(room);

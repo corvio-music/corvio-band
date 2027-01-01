@@ -242,7 +242,7 @@ Numbers in brackets are those in [Corvio's plan](https://github.com/pranavshanta
 - **Wi-Fi keeps devices apart**, or the Windows firewall blocks the room.
 - **A group must agree.** One person who does not join can end it, so a room has to be useful with one phone.
 - **Free programs of this kind have almost no users.** One real group matters more than one more feature.
-- **An open door on the network.** The room listens only while it is open, needs its code, limits wrong tries, and accepts no files or commands from phones.
+- **An open door on the network.** The room listens only while it is open, needs its code and limits wrong tries. Phones may send a few known wishes (play, loop, speed, key, chords, a hard line) and no files; the computer can switch that off. Only the computer chooses songs.
 - **Ten answers are few.** Nobody has used a room yet.
 
 ## Questions for musicians

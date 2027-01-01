@@ -3,33 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Corvio: Band</title>
+<title>Corvio Band</title>
 <style>
-:root { --size: 26px; color-scheme: dark; }
+:root { --size: 26px; --on: #FFAA3C; --you: #4FD1B0; --weak: #929292; --key: #242424; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: flex; flex-direction: column; background: #000; color: #DADADA;
-  font: 16px/1.3 "Segoe UI", Roboto, system-ui, sans-serif; }
+body { background: #000; color: #DADADA; font: 16px/1.3 "Segoe UI", Roboto, system-ui, sans-serif; }
 [hidden] { display: none !important; }
-header, footer { display: flex; align-items: center; gap: 12px; background: #161616; }
-header { padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
-footer { padding: 8px 16px max(8px, env(safe-area-inset-bottom)); flex-wrap: wrap; }
+button, input, select { font: inherit; color: inherit; background: var(--key); border: 0; border-radius: 6px;
+  min-height: 44px; padding: 0 14px; box-shadow: inset 0 2px 3px #0009, 0 1px 0 #3a3a3a; }
+input[type=checkbox] { width: 20px; min-height: 20px; height: 20px; padding: 0; margin: 12px 6px 12px 2px; box-shadow: none; accent-color: var(--on); }
+button { min-width: 44px; cursor: pointer; }
+button:disabled { opacity: .4; }
+button[aria-pressed=true], button.on { color: var(--on); }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+#door { margin: 12vh auto 0; display: grid; gap: 10px; padding: 16px; width: min(320px, 100%); }
+#door input, #door select { width: 100%; }
+#code { text-transform: uppercase; letter-spacing: .2em; text-align: center; }
+#room { display: flex; height: 100%; }
+#lead { width: 300px; flex: none; background: #121212; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+#qr { background: #fff; border-radius: 6px; width: 190px; align-self: center; display: block; }
+#join { text-align: center; color: var(--weak); overflow-wrap: anywhere; }
+#songs { flex: 1; overflow-y: auto; min-height: 120px; }
+#songs button { display: block; width: 100%; text-align: left; background: none; box-shadow: none; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#songs button:hover { background: var(--key); }
+#songs small { color: var(--weak); }
+#stage { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+header, footer { background: #161616; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+header { padding: max(8px, env(safe-area-inset-top)) 14px 8px; flex-wrap: nowrap; }
+footer { padding: 8px 14px max(8px, env(safe-area-inset-bottom)); }
 #title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#time { font-variant-numeric: tabular-nums; color: #FFAA3C; }
-#state { color: #929292; }
-#state.bad { color: #FFAA3C; }
-main { flex: 1; overflow-y: auto; padding: 0 16px; font-size: var(--size); }
-main::before, main::after { content: ""; display: block; height: 40%; }
-main p { margin: 0 0 .7em; color: #929292; overflow-wrap: anywhere; }
-main p.on { color: #FFF; }
-main p.on .sung, main p.whole { color: #FFAA3C; }
-button, input[type=text] { font: inherit; color: inherit; background: #262626;
-  border: 1px solid #444; border-radius: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; }
-label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-input[type=checkbox] { width: 22px; height: 22px; accent-color: #FFAA3C; }
+#time, #speed, #tone { font-variant-numeric: tabular-nums; }
+#time { color: var(--on); }
+#speed, #tone { min-width: 48px; text-align: center; }
+#state { color: var(--on); }
 .gap { flex: 1; }
-#door { margin: auto; display: grid; gap: 14px; padding: 16px; width: min(320px, 100%); }
-#code { text-transform: uppercase; letter-spacing: .2em; text-align: center; width: 100%; }
+.group { display: flex; align-items: center; gap: 4px; }
+#play { min-width: 92px; color: var(--on); }
+#people { background: #161616; padding: 6px 14px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#people span { color: var(--weak); }
+#people .off { text-decoration: line-through; }
+#rows { flex: 1; overflow-y: auto; padding: 0 14px; font-size: var(--size); position: relative; }
+#rows::before, #rows::after { content: ""; display: block; height: 38%; }
+.row { position: relative; margin: 0 0 .35em; padding: .15em 10px; color: var(--weak); border-left: 4px solid transparent; border-radius: 4px; cursor: pointer; }
+.row.in { background: #161616; }
+.row.picked { background: #262626; }
+.row.hard { border-left-color: var(--you); }
+.row .who { display: block; font-size: 13px; color: var(--you); }
+.seg { display: inline-block; vertical-align: bottom; white-space: pre-wrap; }
+.seg b { display: block; min-height: 1.3em; font-size: .72em; color: #C9C9C9; padding-right: .5em; }
+.row.now { color: #FFF; }
+.row.now .sung, .row.now.whole { color: var(--on); }
+.seg b.now { color: var(--on); }
+.words .seg b, .words .row.bare { display: none; }
+.chords .seg b { font-size: 1.05em; }
+.chords .seg i { font-size: .5em; }
+.seg i { font-style: normal; }
+#count { position: absolute; inset: 0; display: grid; place-items: center; font-size: min(40vh, 60vw); color: var(--on); pointer-events: none; text-shadow: 0 0 30px #000; }
+dialog { background: #1c1c1c; color: inherit; border: 1px solid #444; border-radius: 8px; width: min(560px, 92vw); }
+dialog input { width: 100%; margin-bottom: 10px; }
+dialog::backdrop { background: #000a; }
+@media (max-width: 760px) { #room { flex-direction: column; } #lead { width: auto; max-height: 45%; overflow-y: auto; } #songs { flex: none; max-height: 200px; } }
 </style>
 </head>
 <body>
@@ -37,24 +71,70 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: #FFAA3C; }
   <label for="code">Code</label>
   <input id="code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
   <div id="wrong" role="alert" hidden>Wrong code</div>
+  <label for="name">Name</label>
+  <input id="name" type="text" maxlength="20" autocomplete="nickname" required>
+  <label for="part">You play</label>
+  <select id="part"><option>Voice<option>Guitar<option>Bass<option>Keys<option>Drums<option>Other</select>
   <button>Join</button>
 </form>
-<header hidden><span id="title"></span><span id="time"></span></header>
-<main hidden></main>
-<footer hidden>
-  <span id="state" role="status"></span><span class="gap"></span>
-  <label><input id="awake" type="checkbox" checked>Screen on</label>
-  <button id="less" aria-label="Smaller text">A-</button>
-  <button id="more" aria-label="Larger text">A+</button>
-</footer>
+<div id="room" hidden>
+  <section id="lead" aria-label="This computer" hidden>
+    <svg id="qr" role="img" aria-label="QR code to join"></svg>
+    <div id="join"></div>
+    <label class="group"><input id="free" type="checkbox">Phones can play and stop</label>
+    <div class="group"><input id="find" type="search" placeholder="Songs" aria-label="Search songs" style="flex:1;min-width:0"><button id="file">Open file</button></div>
+    <div id="status" role="status"></div>
+    <div id="songs"></div>
+  </section>
+  <section id="stage">
+    <header><span id="title"></span><span id="state" role="status"></span><span id="time"></span>
+      <button id="here" aria-expanded="false" aria-controls="people">People</button></header>
+    <div id="people" hidden></div>
+    <div id="rows"></div>
+    <div id="count" aria-hidden="true"></div>
+    <footer id="chosen" hidden>
+      <button id="from" class="may">From here</button>
+      <button id="loop" class="may">Loop</button>
+      <button id="hard">Hard for me</button>
+      <button id="edit" class="may">Chords</button>
+      <span class="gap"></span><button id="unpick" aria-label="Close">x</button>
+    </footer>
+    <footer>
+      <button id="play" class="may">Play</button>
+      <button id="back" class="may" aria-label="Back 5 seconds">-5 s</button>
+      <span class="group may"><button id="slower" aria-label="Slower">-</button><span id="speed">100%</span><button id="faster" aria-label="Faster">+</button></span>
+      <button id="end" class="may">End loop</button>
+      <button id="hardest" class="may">Loop the hardest</button>
+      <span class="gap"></span>
+      <button id="more" aria-expanded="false" aria-controls="extra">More</button>
+    </footer>
+    <footer id="extra" hidden>
+      <span class="group" id="view"><button value="words">Words</button><button value="both">Both</button><button value="chords">Chords</button></span>
+      <span class="group"><button id="less" aria-label="Smaller text">A-</button><button id="large" aria-label="Larger text">A+</button></span>
+      <span class="group may">Key<button id="down" aria-label="Key down">-</button><span id="tone">0</span><button id="up" aria-label="Key up">+</button></span>
+      <button id="voice" class="may">Voice</button>
+      <button id="counts" class="may">Count-in</button>
+      <button id="awake" aria-pressed="true">Screen on</button>
+      <span id="guessed">Chords are guessed</span>
+    </footer>
+  </section>
+</div>
+<dialog id="write"><form method="dialog">
+  <label for="line">Chords in brackets before the word</label>
+  <input id="line" type="text" maxlength="600" autocomplete="off" spellcheck="false">
+  <button value="save">Save</button> <button value="" formnovalidate>Cancel</button>
+</form></dialog>
 <script src="/nosleep.min.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const main = document.querySelector("main");
+const main = $("rows");
 const noSleep = new NoSleep();
-let ws, code = "", now = null, at = 0, lines = [], shown = -2, wait = 500, asking, heard = 0;
+let ws, code = "", lead = false, me = ["", ""], now = null, at = 0, beat = 0, wait = 500, asking, heard = 0;
 let samples = [], offset = null, trip = 0, touched = -1e9;
+let song = null, rows = [], shown = null, hard = new Map(), free = true, counts = true, picked = null, awake = true;
+const kept = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
 // The time on the computer, from the quickest of the last answers.
 const hostTime = () => performance.now() + offset;
@@ -68,10 +148,9 @@ function answered(sent, host) {
   trip = best.trip;
 }
 
-function ask() {
-  if (ws && ws.readyState === 1)
-    ws.send(JSON.stringify({ ask: performance.now(), trip, awake: !document.hidden }));
-}
+const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const wish = (what, value) => send({ do: value === undefined ? what : { [what]: value } });
+const ask = () => send({ ask: performance.now(), trip, awake: !document.hidden });
 
 // The same sum as Now::after in room.rs.
 function position() {
@@ -85,72 +164,225 @@ function position() {
   return p;
 }
 
-function state(text, bad) {
-  $("state").textContent = text;
-  $("state").className = bad ? "bad" : "";
+const SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+function inKey(chord, by) {
+  if (!by) return chord;
+  const names = chord.includes("b") ? FLAT : SHARP;
+  return chord.replace(/(^|\/)([A-G][#b]?)/g, (_, s, n) => {
+    const i = Math.max(SHARP.indexOf(n), FLAT.indexOf(n));
+    return s + (i < 0 ? n : names[(i + by + 120) % 12]);
+  });
 }
 
-function showSong(song) {
-  $("title").textContent = [song.title, song.artist].filter(Boolean).join(" - ");
-  shown = -2;
-  lines = song.lines.map(l => {
-    const p = document.createElement("p");
-    const words = [];
-    let from = 0;
-    for (const [start, text] of l.words) {
-      const i = text ? l.text.indexOf(text, from) : -1;
-      if (i < 0) continue;
-      p.append(l.text.slice(from, i));
-      const s = document.createElement("span");
-      s.textContent = text;
-      p.append(s);
-      words.push({ start, s });
-      from = i + text.length;
+// The words of a line with their times; without times, shared out by letters.
+function pieces(l) {
+  const out = [];
+  let from = 0;
+  for (const [start, text] of l.words) {
+    const i = text ? l.text.indexOf(text, from) : -1;
+    if (i < 0) continue;
+    if (out.length) out[out.length - 1].text += l.text.slice(from, i);
+    out.push({ start, text, timed: true });
+    from = i + text.length;
+  }
+  if (out.length) { out[out.length - 1].text += l.text.slice(from); return out; }
+  const long = (l.end ?? l.start) - l.start;
+  for (const m of l.text.matchAll(/\S+\s*/g))
+    out.push({ start: l.start + long * m.index / l.text.length, text: m[0] });
+  return out;
+}
+
+function build() {
+  rows = [];
+  const chords = song.chords;
+  const add = (a, b, line, words) => {
+    const own = chords.filter(c => c[0] >= a - .1 && c[0] < b - .1);
+    // The chord that still sounds from before.
+    const before = chords.filter(c => c[0] < a - .1).pop();
+    if (before && !own.some(c => c[0] < a + .4)) own.unshift([a, before[1]]);
+    const row = document.createElement("div");
+    row.className = "row" + (words.length ? "" : " bare");
+    row.tabIndex = 0;
+    const segs = words.map(w => ({ ...w, chords: [] }));
+    for (const c of own) {
+      const s = segs.find(w => w.start >= c[0] - .15);
+      if (s) s.chords.push(c); else segs.push({ start: c[0], text: "", chords: [c] });
     }
-    p.append(l.text.slice(from));
-    return { start: l.start, end: l.end, p, words };
-  });
-  main.replaceChildren(...lines.map(l => l.p));
-  main.scrollTop = 0;
+    const parts = [];
+    for (const s of segs) {
+      const e = document.createElement("span"), b = document.createElement("b"), i = document.createElement("i");
+      e.className = "seg";
+      const names = s.chords.map(c => { const n = document.createElement("span"); parts.push({ t: c[0], name: c[1], b }); return n; });
+      b.append(...names.flatMap((n, k) => k ? [" ", n] : [n]));
+      names.forEach((n, k) => parts[parts.length - names.length + k].n = n);
+      i.textContent = s.text || " ";
+      e.append(b, i);
+      row.append(e);
+      s.i = i;
+    }
+    const who = document.createElement("span");
+    who.className = "who";
+    row.append(who);
+    const r = { a, b, line, row, who, parts, words: segs.filter(s => s.timed), text: segs };
+    row.onclick = () => pick(r);
+    row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(r); } };
+    rows.push(r);
+  };
+  const timed = song.lines.map((l, i) => ({ ...l, i })).filter(l => l.start !== null);
+  const first = timed.length ? timed[0].start : Infinity;
+  // Before the first words, or without any: rows of four chords.
+  const bare = chords.filter(c => c[0] < first - .1);
+  for (let k = 0; k < bare.length; k += 4) {
+    const end = bare[k + 4]?.[0] ?? (timed.length ? first : bare[bare.length - 1][0] + 8);
+    add(bare[k][0], end, null, []);
+  }
+  for (const l of timed) add(l.start, l.end ?? l.start + 5, l.i, pieces(l));
+  main.replaceChildren(...rows.map(r => r.row));
+  // Words without times can be read, not followed.
+  if (!timed.length) for (const l of song.lines) {
+    const p = document.createElement("div");
+    p.className = "row"; p.textContent = l.text; main.append(p);
+  }
+  shown = null;
+  picked = null;
+  tune(); marks(); choice();
+}
+
+function tune() {
+  for (const r of rows) for (const p of r.parts) p.n.textContent = inKey(p.name, now ? now.key : 0);
+}
+
+function marks() {
+  for (const r of rows) {
+    const names = hard.get(r.line) || [];
+    r.row.classList.toggle("hard", names.length > 0);
+    r.who.textContent = names.join(", ");
+  }
+  $("hardest").hidden = !may() || !hard.size;
+}
+
+const may = () => lead || free;
+
+function pick(r) {
+  if (!picked) picked = [r, r];
+  else if (picked[0] === picked[1] && r !== picked[0]) picked = r.a < picked[0].a ? [r, picked[0]] : [picked[0], r];
+  else picked = picked[0] === r ? null : [r, r];
+  choice();
+}
+
+function choice() {
+  $("chosen").hidden = !picked;
+  const [a, b] = picked || [];
+  for (const r of rows) r.row.classList.toggle("picked", !!picked && r.a >= a.a && r.a <= b.a);
+  const one = picked && a === b && a.line !== null;
+  $("hard").hidden = !one;
+  $("edit").hidden = !one || !may();
+  if (one) $("hard").setAttribute("aria-pressed", (hard.get(a.line) || []).includes(me[0]));
+}
+
+function text(id, t) { if ($(id).textContent !== t) $(id).textContent = t; }
+
+function controls() {
+  for (const e of document.querySelectorAll(".may")) e.hidden = !may();
+  if (!now) return;
+  text("play", now.playing ? "Pause" : "Play");
+  text("speed", Math.round(now.speed * 100) + "%");
+  text("tone", (now.key > 0 ? "+" : "") + now.key);
+  $("end").hidden = !may() || !now.repeat;
+  $("voice").setAttribute("aria-pressed", now.voice);
+  $("counts").setAttribute("aria-pressed", counts);
+  $("counts").hidden = !lead;
+  for (const r of rows) r.row.classList.toggle("in", !!now.repeat && r.a < now.repeat[1] - .2 && r.b > now.repeat[0] + .2);
+  marks(); choice();
 }
 
 function draw() {
   requestAnimationFrame(draw);
-  if (!now) return;
-  const t = position();
-  const s = Math.floor(t);
-  const time = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
-    + (now.speed === 1 ? "" : "  " + Math.round(now.speed * 100) + "%");
-  if ($("time").textContent !== time) $("time").textContent = time;
-  let on = -1;
-  lines.forEach((l, i) => { if (l.start !== null && l.start <= t) on = i; });
+  if (!now || $("room").hidden) return;
+  const t = position(), s = Math.floor(t);
+  text("time", Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"));
+  const left = now.playing && beat && offset !== null ? (at - hostTime()) / 1000 / beat : 0;
+  text("count", left > 0 && left <= 4 ? String(5 - Math.ceil(left)) : "");
+  let on = null;
+  for (const r of rows) if (r.a <= t + .05) on = r;
   if (on !== shown) {
-    lines.forEach((l, i) => l.p.classList.toggle("on", i === on));
+    if (shown) { shown.row.classList.remove("now"); for (const p of shown.parts) p.b.classList.remove("now"); }
     shown = on;
-    // Someone who scrolls by hand is left alone for a while.
-    if (on >= 0 && performance.now() - touched > 4000) {
-      const p = lines[on].p;
-      main.scrollTo({ top: p.offsetTop - main.offsetTop - (main.clientHeight - p.clientHeight) / 2,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (on) {
+      on.row.classList.add("now");
+      on.row.classList.toggle("whole", !on.words.length);
+      // Someone who scrolls or chooses is left alone.
+      if (performance.now() - touched > 4000 && !picked)
+        main.scrollTo({ top: on.row.offsetTop - (main.clientHeight - on.row.clientHeight) / 2,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   }
-  if (on >= 0) {
-    const l = lines[on];
-    l.p.classList.toggle("whole", !l.words.length);
-    for (const w of l.words) w.s.classList.toggle("sung", w.start <= t);
+  if (!on) return;
+  for (const w of on.words) w.i.classList.toggle("sung", w.start <= t);
+  let c = null;
+  for (const p of on.parts) if (p.t <= t + .05) c = p;
+  for (const p of on.parts) p.b.classList.toggle("now", !!c && p.b === c.b);
+}
+
+function showPeople(m) {
+  free = m.free;
+  hard = new Map(m.hard);
+  $("free").checked = free;
+  text("here", "People " + m.people.filter(p => !p.lead).length);
+  $("people").replaceChildren(...m.people.filter(p => !p.lead).map(p => {
+    const d = document.createElement("div"), n = document.createElement("span");
+    d.textContent = (p.name || "...") + " ";
+    n.textContent = p.part + (p.awake ? "" : ", screen off");
+    d.append(n);
+    return d;
+  }));
+  controls(); marks(); choice();
+}
+
+let list = [];
+function showSongs() {
+  const want = $("find").value.trim().toLowerCase();
+  const all = list.map((s, i) => [s, i]).filter(([s]) => (s[0] + " " + s[1]).toLowerCase().includes(want));
+  $("songs").replaceChildren(...all.slice(0, 200).map(([s, i]) => {
+    const b = document.createElement("button"), a = document.createElement("small");
+    b.type = "button";
+    a.textContent = [s[1], s[2] ? "words" : ""].filter(Boolean).join(", ");
+    b.append(s[0] + " ", a);
+    b.onclick = () => wish("song", i);
+    return b;
+  }));
+}
+
+function showLead(m) {
+  lead = true;
+  $("lead").hidden = false;
+  counts = m.count;
+  const n = m.qr.length;
+  $("qr").toggleAttribute("hidden", !n);
+  if (n) {
+    $("qr").setAttribute("viewBox", `-3 -3 ${n + 6} ${n + 6}`);
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", m.qr.flatMap((r, y) => [...r].map((d, x) => d === "1" ? `M${x} ${y}h1v1h-1z` : "")).join(""));
+    $("qr").replaceChildren(p);
   }
+  text("join", m.link ? m.link.replace(/^http:\/\/|\/#.*$/g, "") + "  " + m.code : "No network");
+  text("status", m.status);
+  if (JSON.stringify(list) !== JSON.stringify(m.songs)) { list = m.songs; showSongs(); }
+  controls();
 }
 
 function inside(yes) {
   $("door").hidden = yes;
-  for (const q of ["header", "main", "footer"]) document.querySelector(q).hidden = !yes;
+  $("room").hidden = !yes;
 }
 
 function connect() {
-  const s = ws = new WebSocket("ws://" + location.host + "/ws?" + encodeURIComponent(code));
+  const s = ws = new WebSocket("ws://" + location.host + "/ws?" + encodeURIComponent(code).replace("%2E", "."));
   s.onopen = () => {
     samples = [];
     heard = performance.now();
+    send({ me });
     // A few quick ones, then every two seconds, since clocks drift.
     for (let i = 0; i < 5; i++) setTimeout(ask, i * 100);
     clearInterval(asking);
@@ -162,46 +394,131 @@ function connect() {
     heard = performance.now();
     const m = JSON.parse(e.data);
     if (m.wrong) { code = ""; clearInterval(asking); inside(false); $("wrong").hidden = false; $("code").focus(); return; }
-    if (m.song) { inside(true); showSong(m.song); }
-    if (m.now) { now = m.now; at = m.at; }
-    if ("host" in m) { inside(true); wait = 500; answered(m.ask, m.host); state("Connected"); }
+    inside(true);
+    if (m.song) {
+      song = m.song;
+      text("title", [song.title, song.artist].filter(Boolean).join(" - "));
+      $("guessed").hidden = !song.guessed || !song.chords.length;
+      build(); controls();
+    }
+    if (m.now) {
+      const key = now && now.key;
+      now = m.now; at = m.at; beat = m.beat || 0; asked = {};
+      if (key !== now.key) tune();
+      controls();
+    }
+    if (m.people) showPeople(m);
+    if (m.songs) showLead(m);
+    if ("host" in m) { wait = 500; answered(m.ask, m.host); text("state", ""); }
   };
   s.onclose = () => {
     if (s !== ws || !code) return;
     clearInterval(asking);
     // The words go on by the phone's own clock meanwhile.
-    state("Not connected", true);
+    text("state", "Not connected");
     setTimeout(connect, wait);
     wait = Math.min(wait * 2, 4000);
   };
 }
 
-function keepAwake() {
-  if ($("awake").checked) noSleep.enable().catch(() => { $("awake").checked = false; });
+function stayAwake() {
+  $("awake").setAttribute("aria-pressed", awake);
+  if (awake) noSleep.enable().catch(() => { awake = false; $("awake").setAttribute("aria-pressed", false); });
   else noSleep.disable();
 }
 
 $("door").onsubmit = e => {
   e.preventDefault();
   code = $("code").value.trim().toUpperCase();
+  me = [$("name").value.trim(), $("part").value];
+  keep("name", me[0]); keep("part", me[1]);
+  // What suits the part, until something else is chosen.
+  if (!kept("view", "")) view(me[1] === "Voice" ? "words" : "both");
   $("wrong").hidden = true;
-  keepAwake(); // Browsers allow it only from a tap.
+  stayAwake(); // Browsers allow it only from a tap.
   connect();
 };
-$("awake").onchange = keepAwake;
+
+function view(v) {
+  main.className = v;
+  for (const b of $("view").children) b.setAttribute("aria-pressed", b.value === v);
+  shown = null;
+}
+for (const b of $("view").children) b.onclick = () => { keep("view", b.value); view(b.value); };
+
+const opens = (key, what) => $(key).onclick = () => {
+  const was = $(what).hidden;
+  $(what).hidden = !was;
+  $(key).setAttribute("aria-expanded", was);
+};
+opens("here", "people"); opens("more", "extra");
+$("awake").onclick = () => { awake = !awake; stayAwake(); };
+$("play").onclick = () => wish(now && now.playing ? "pause" : "play");
+$("back").onclick = () => wish("go", Math.max(0, position() - 5));
+// A quick second tap counts from what was asked for, not from what is heard.
+let asked = {};
+const faster = by => {
+  asked.speed = Math.min(1.5, Math.max(.25, Math.round(((asked.speed ?? now.speed) + by) * 20) / 20));
+  wish("speed", asked.speed);
+};
+$("slower").onclick = () => faster(-.05);
+$("faster").onclick = () => faster(.05);
+const higher = by => { asked.key = Math.min(12, Math.max(-12, (asked.key ?? now.key) + by)); wish("key", asked.key); };
+$("up").onclick = () => higher(1);
+$("down").onclick = () => higher(-1);
+$("voice").onclick = () => wish("voice", !now.voice);
+$("counts").onclick = () => wish("count", !counts);
+$("end").onclick = () => wish("repeat", null);
+const loop = (a, b) => { wish("pause"); wish("repeat", [a.a, b.b]); wish("play"); };
+$("loop").onclick = () => { loop(...picked); picked = null; choice(); };
+$("from").onclick = () => { wish("pause"); wish("go", picked[0].a); wish("play"); picked = null; choice(); };
+$("hard").onclick = () => { wish("hard", picked[0].line); picked = null; choice(); };
+$("unpick").onclick = () => { picked = null; choice(); };
+$("hardest").onclick = () => {
+  const of = r => (hard.get(r.line) || []).length;
+  let i = rows.reduce((best, r, k) => of(r) > of(rows[best]) ? k : best, 0), j = i;
+  // Marked lines beside it belong to it.
+  while (i > 0 && of(rows[i - 1])) i--;
+  while (j + 1 < rows.length && of(rows[j + 1])) j++;
+  loop(rows[i], rows[j]);
+};
+$("edit").onclick = () => {
+  const r = picked[0];
+  $("line").value = r.text.map(s => s.chords.map(c => "[" + c[1] + "]").join("") + s.text).join("");
+  $("write").returnValue = "";
+  $("write").onclose = () => {
+    if ($("write").returnValue === "save") wish("chords", [r.line, $("line").value]);
+    picked = null; choice();
+  };
+  $("write").showModal();
+};
+$("free").onchange = () => wish("open", $("free").checked);
+$("file").onclick = () => wish("file");
+$("find").oninput = showSongs;
+document.addEventListener("keydown", e => {
+  if (e.code !== "Space" || !may() || $("room").hidden || e.target.closest("input, select, button, .row, dialog")) return;
+  e.preventDefault(); $("play").click();
+});
 document.addEventListener("visibilitychange", () => {
   // A sleeping phone's clock may have stood still.
   if (!document.hidden) { samples = []; for (let i = 0; i < 5; i++) setTimeout(ask, i * 100);
-    if ($("awake").checked && code) noSleep.enable().catch(() => {}); }
+    if (awake && code && !lead) noSleep.enable().catch(() => {}); }
   else ask();
 });
 for (const e of ["touchstart", "wheel"]) main.addEventListener(e, () => touched = performance.now(), { passive: true });
-let size = 26;
-const resize = by => { size = Math.max(16, Math.min(72, size + by));
-  document.documentElement.style.setProperty("--size", size + "px"); shown = -2; };
+let size = +kept("size", 26) || 26;
+const resize = by => { size = Math.max(16, Math.min(72, size + by)); keep("size", size);
+  document.documentElement.style.setProperty("--size", size + "px"); shown = null; };
 $("less").onclick = () => resize(-4);
-$("more").onclick = () => resize(4);
-$("code").value = decodeURIComponent(location.hash.slice(1));
+$("large").onclick = () => resize(4);
+resize(0);
+view(kept("view", "both"));
+$("name").value = kept("name", "");
+$("part").value = kept("part", "Voice");
+const given = decodeURIComponent(location.hash.slice(1));
+// The page this computer opened for itself needs no door.
+if (given.includes(".")) { code = given; me = ["Computer", ""]; connect(); }
+else $("code").value = given;
 draw();
 </script>
 </body>

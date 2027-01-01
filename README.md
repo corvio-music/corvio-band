@@ -26,4 +26,4 @@ cargo run --release -- "demo/Corvio Demo - Line by Line.wav"
 | `web/room.html` | What the phones show |
 | `src/main.rs` | The text window |
 
-Sound and lyrics come from [Corvio](https://github.com/pranavshantagiri/corvio). [Plan](PLAN.md) · [MIT](LICENSE) · [Code from others](web/LICENCES.txt)
+Sound and lyrics come from [Corvio](https://github.com/pranavshantagiri/corvio). [Plan](PLAN.md) · [MIT](LICENSE) · Code from others: [the program](LICENCES.txt), [the page](web/LICENCES.txt)

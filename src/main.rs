@@ -77,7 +77,7 @@ fn play() -> anyhow::Result<()> {
         }
         None => println!("No network. Port {}, code {}", room.port(), room.code()),
     }
-    println!("Enter: play or pause. go 30, speed 0.75, loop 10 20, loop, quit");
+    println!("Enter: play or pause. go 30, speed 0.75, loop 10 20, loop, licences, quit");
 
     let (tx, typed) = mpsc::channel();
     std::thread::spawn(move || {
@@ -118,6 +118,11 @@ fn play() -> anyhow::Result<()> {
                         engine.send(Command::SetRegion(None));
                     }
                     ("quit", _) => return Ok(()),
+                    ("licences", _) => println!(
+                        "{}\n{}",
+                        include_str!("../web/LICENCES.txt"),
+                        include_str!("../LICENCES.txt")
+                    ),
                     _ => println!("?"),
                 }
                 // Let the engine take it up before its position is read.
